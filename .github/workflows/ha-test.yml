@@ -132,6 +132,14 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PIP_PROGRESS_BAR: "off"
   FORCE_COLOR: "1"
+  # pip constraints applied in the pytest jobs, one per line, for releases of
+  # Home Assistant's own dependencies that break pytest-homeassistant-custom-
+  # component before a harness release catches up. Remove a line once the
+  # newest harness works without it.
+  # - habluetooth 10 removed habluetooth.util.recover_adapter, which the
+  #   harness patches in every test's setup (last good: 9.0.0).
+  PIP_HOLD_BACK: |-
+    habluetooth<10
 
 jobs:
   lint:
@@ -227,6 +235,12 @@ jobs:
           python-version: ${{ matrix.minimum && inputs.python-min || inputs.python }}
           cache: pip
           cache-dependency-path: ${{ matrix.minimum && inputs.requirements-min || inputs.requirements }}
+      - name: Hold back test dependencies that break the harness
+        env:
+          CONSTRAINTS: ${{ env.PIP_HOLD_BACK }}
+        run: |
+          printf '%s\n' "$CONSTRAINTS" > "$RUNNER_TEMP/constraints.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/constraints.txt" >> "$GITHUB_ENV"
       - name: Install the test requirements
         run: pip install -r ${{ matrix.minimum && inputs.requirements-min || inputs.requirements }}
       - name: Check the Home Assistant under test is supported
@@ -306,6 +320,12 @@ jobs:
           python-version: ${{ inputs.python }}
           cache: pip
           cache-dependency-path: ${{ inputs.requirements }}
+      - name: Hold back test dependencies that break the harness
+        env:
+          CONSTRAINTS: ${{ env.PIP_HOLD_BACK }}
+        run: |
+          printf '%s\n' "$CONSTRAINTS" > "$RUNNER_TEMP/constraints.txt"
+          echo "PIP_CONSTRAINT=$RUNNER_TEMP/constraints.txt" >> "$GITHUB_ENV"
       - name: Install the test requirements with the newest pre-release harness
         run: |
           pip install -r ${{ inputs.requirements }}
